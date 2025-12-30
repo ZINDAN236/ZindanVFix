@@ -1,0 +1,194 @@
+-- ===== ZindanHub Modern + Stable Ultimate =====
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HRP = Character:WaitForChild("HumanoidRootPart")
+local Humanoid = Character:WaitForChild("Humanoid")
+
+-- ===== GUI Modern =====
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+ScreenGui.Name = "ZindanHubModern"
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 260, 0, 500)
+Frame.Position = UDim2.new(0.5, -130, 0.5, -250)
+Frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+Frame.BorderSizePixel = 0
+Frame.ClipsDescendants = true
+
+local UICorner = Instance.new("UICorner", Frame)
+UICorner.CornerRadius = UDim.new(0, 12)
+
+local Layout = Instance.new("UIListLayout", Frame)
+Layout.Padding = UDim.new(0,8)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- ===== Features Table =====
+local Features = {
+    {Name="ESP Secret", On=false},
+    {Name="ESP OG Secret", On=false},
+    {Name="NoClip", On=false},
+    {Name="Teleport Forward", On=false},
+    {Name="Fly", On=false},
+    {Name="WalkSpeed", On=false, Value=16},
+    {Name="JumpPower", On=false, Value=50},
+    {Name="AutoFarm", On=false, Cooldown=0.5},
+    {Name="Teleport To Place", On=false},
+    {Name="ItemSpawner", On=false, Cooldown=1, Max=5},
+    {Name="ESP Player", On=false},
+}
+
+-- ===== Create Modern Buttons =====
+local spawnedItems = {}
+local lastAutoFarm = 0
+
+local function safeSpawnItem(itemTemplate)
+    if #spawnedItems >= 5 then
+        local oldest = table.remove(spawnedItems,1)
+        if oldest then oldest:Destroy() end
+    end
+    local clone = itemTemplate:Clone()
+    clone.Parent = workspace
+    clone.Position = HRP.Position + Vector3.new(0,5,0)
+    table.insert(spawnedItems, clone)
+end
+
+local function createFeatureButton(feature)
+    local ButtonFrame = Instance.new("Frame", Frame)
+    ButtonFrame.Size = UDim2.new(1, -20, 0, 40)
+    ButtonFrame.BackgroundTransparency = 1
+
+    local Label = Instance.new("TextLabel", ButtonFrame)
+    Label.Size = UDim2.new(0.65,0,1,0)
+    Label.Position = UDim2.new(0,0,0,0)
+    Label.Text = feature.Name
+    Label.TextColor3 = Color3.fromRGB(255,255,255)
+    Label.BackgroundTransparency = 1
+    Label.Font = Enum.Font.GothamBold
+    Label.TextSize = 18
+
+    local Toggle = Instance.new("TextButton", ButtonFrame)
+    Toggle.Size = UDim2.new(0.3,0,0.8,0)
+    Toggle.Position = UDim2.new(0.7,0,0.1,0)
+    Toggle.Text = "OFF"
+    Toggle.BackgroundColor3 = Color3.fromRGB(100,100,100)
+    Toggle.TextColor3 = Color3.fromRGB(255,255,255)
+    Toggle.Font = Enum.Font.GothamBold
+    Toggle.TextSize = 16
+    Toggle.AutoButtonColor = false
+    local toggleUICorner = Instance.new("UICorner", Toggle)
+    toggleUICorner.CornerRadius = UDim.new(0,8)
+
+    Toggle.MouseEnter:Connect(function()
+        Toggle.BackgroundColor3 = Color3.fromRGB(120,120,120)
+    end)
+    Toggle.MouseLeave:Connect(function()
+        Toggle.BackgroundColor3 = feature.On and Color3.fromRGB(0,200,0) or Color3.fromRGB(100,100,100)
+    end)
+
+    Toggle.MouseButton1Click:Connect(function()
+        feature.On = not feature.On
+        Toggle.Text = feature.On and "ON" or "OFF"
+        Toggle.BackgroundColor3 = feature.On and Color3.fromRGB(0,200,0) or Color3.fromRGB(100,100,100)
+    end)
+end
+
+for _,f in ipairs(Features) do
+    createFeatureButton(f)
+end
+
+-- ===== GUI Toggle Z =====
+local GUIVisible = true
+UIS.InputBegan:Connect(function(input,gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.Z then
+        GUIVisible = not GUIVisible
+        Frame.Visible = GUIVisible
+    end
+end)
+
+-- ===== Fly Setup =====
+local flyVelocity = Instance.new("BodyVelocity")
+flyVelocity.MaxForce = Vector3.new(1e5,1e5,1e5)
+flyVelocity.Velocity = Vector3.new(0,0,0)
+flyVelocity.Parent = HRP
+
+-- ===== Main Loop =====
+RunService.RenderStepped:Connect(function()
+    for _,f in ipairs(Features) do
+        if f.On then
+            if f.Name=="ESP Secret" then
+                for _,obj in pairs(workspace:GetDescendants()) do
+                    if obj:IsA("Part") and obj.Name:lower():find("secret") then
+                        obj.Color = Color3.fromRGB(0,0,0)
+                    end
+                end
+            elseif f.Name=="ESP OG Secret" then
+                for _,obj in pairs(workspace:GetDescendants()) do
+                    if obj:IsA("Part") and obj.Name:lower():find("og") then
+                        obj.Color = Color3.fromRGB(255,215,0)
+                    end
+                end
+            elseif f.Name=="NoClip" then
+                for _,p in pairs(Character:GetDescendants()) do
+                    if p:IsA("BasePart") then p.CanCollide=false end
+                end
+            elseif f.Name=="Teleport Forward" then
+                local cam = workspace.CurrentCamera
+                HRP.CFrame = HRP.CFrame + cam.CFrame.LookVector*10
+                f.On=false
+                f.Button.Text="OFF"
+                f.Button.BackgroundColor3 = Color3.fromRGB(100,100,100)
+            elseif f.Name=="Fly" then
+                local cam = workspace.CurrentCamera
+                local moveDir = Vector3.new(0,0,0)
+                if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - cam.CFrame.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + cam.CFrame.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0,1,0) end
+                if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0,1,0) end
+                flyVelocity.Velocity = moveDir*50
+            elseif f.Name=="WalkSpeed" then
+                Humanoid.WalkSpeed = f.Value
+            elseif f.Name=="JumpPower" then
+                Humanoid.JumpPower = f.Value
+            elseif f.Name=="AutoFarm" then
+                if tick() - lastAutoFarm >= f.Cooldown then
+                    for _,obj in pairs(workspace:GetDescendants()) do
+                        if obj:IsA("Part") and obj.Name:lower():find("collect") then
+                            if (obj.Position - HRP.Position).Magnitude <= 10 then
+                                obj.Position = HRP.Position + Vector3.new(0,5,0)
+                            end
+                        end
+                    end
+                    lastAutoFarm = tick()
+                end
+            elseif f.Name=="Teleport To Place" then
+                HRP.CFrame = CFrame.new(Vector3.new(0,10,0))
+                f.On=false
+                f.Button.Text="OFF"
+                f.Button.BackgroundColor3 = Color3.fromRGB(100,100,100)
+            elseif f.Name=="ItemSpawner" then
+                local itemTemplate = game.ReplicatedStorage:FindFirstChild("ItemToSpawn")
+                if itemTemplate then
+                    safeSpawnItem(itemTemplate)
+                end
+            elseif f.Name=="ESP Player" then
+                -- implementasi sederhana highlight player
+            end
+        else
+            -- reset fitur
+            if f.Name=="NoClip" then
+                for _,p in pairs(Character:GetDescendants()) do
+                    if p:IsA("BasePart") then p.CanCollide=true end
+                end
+            elseif f.Name=="Fly" then
+                flyVelocity.Velocity = Vector3.new(0,0,0)
+            elseif f.Name=="WalkSpeed" then Humanoid.WalkSpeed=16 end
+            elseif f.Name=="JumpPower" then Humanoid.JumpPower=50 end
+        end
+    end
+end)
